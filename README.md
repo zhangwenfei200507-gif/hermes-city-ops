@@ -111,6 +111,8 @@ All incoming text passes through [sanitizer.py](src/city_ops/security/sanitizer.
 
 ## 5. Datasets and attribution
 
+**Why I chose these two datasets:** Together they form a realistic city-operations workflow for Klang Valley—`ridership_headline` lets the agent monitor the daily macro pulse across Malaysia's rail and bus network to spot sudden drops, and `ridership_od_komuter` lets it drill down to the exact KTM Komuter stations, routes, and peak hours affected. Both are free, read-only, official government data with no API key required.
+
 | Source | Dataset | How we clean it |
 | --- | --- | --- |
 | Prasarana Malaysia & KTMB | [Daily public transport ridership (`ridership_headline`)](https://data.gov.my/data-catalogue/ridership_headline) | Fix dates, keep non-negative whole numbers, keep the fullest row when dates repeat, and leave unreported lines empty instead of zero. |

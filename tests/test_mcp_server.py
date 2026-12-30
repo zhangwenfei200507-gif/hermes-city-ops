@@ -38,7 +38,20 @@ DAY = "2026-01-29"
 WINDOW = {"start_date": DAY, "end_date": DAY}
 
 
-async def test_schema_and_all_eight_mcp_tools(app):
+async def test_schema_and_all_eight_mcp_tools(app, monkeypatch):
+    from city_ops.data import pipeline as pipeline_mod
+
+    monkeypatch.setattr(
+        pipeline_mod,
+        "probe_remote",
+        lambda url, client=None: {
+            "url": url,
+            "status_code": 200,
+            "etag": '"test-etag"',
+            "last_modified": "Tue, 29 Dec 2026 00:00:00 GMT",
+            "content_length": "512",
+        },
+    )
     async with Client(app) as client:
         tools = {t.name for t in await client.list_tools()}
         assert tools == {
@@ -119,6 +132,9 @@ async def test_schema_and_all_eight_mcp_tools(app):
         )
         assert cleaned["stats"]["fast_path_rows"] == 2
         assert cleaned["stats"]["quarantined_injections"] == 1
+
+        synced = await call("sync_and_clean_datasets", check_only=True)
+        assert synced["status"] == "up_to_date" and synced["trigger"] == "mcp_agent"
 
         bad = await client.call_tool(
             "upsert_fact_or_entity",
