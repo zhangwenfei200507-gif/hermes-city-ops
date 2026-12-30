@@ -1,0 +1,17 @@
+# Hermes Agent 配置模板（将由初始化脚本结合 .env 生成实际 config.yaml）
+# 说明：
+# - 敏感密钥（GEMINI_API_KEY / OPENAI_API_KEY / OPENROUTER_API_KEY）通过环境变量注入，不写入本文件
+# - mcp_servers 中挂载本项目自研的马来西亚城市运营监控 FastMCP Server
+
+model:
+  default: "${LLM_MODEL}"
+  provider: "${LLM_PROVIDER}"
+  # 当使用 Ollama 或自定义 OpenAI 兼容网关时启用 base_url
+  # base_url: "${LLM_BASE_URL}"
+
+mcp_servers:
+  city_ops:
+    # Docker Compose 模式默认通过 Streamable HTTP 连接 mcp-server 容器
+    url: "${MCP_SERVER_URL}"
+    # 启用 MCP Resource 读取（list_resources / read_resource），让 Agent 先查阅数据字典再调用工具
+    resources: true

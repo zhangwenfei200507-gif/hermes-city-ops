@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transit MY · Kuala Lumpur</title>
+<link rel="icon" href="/static/mark.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/vendor/echarts.min.js"></script>
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#live"><img src="/static/mark.svg" alt="">Transit<span>MY</span></a>
+  <nav aria-label="Workspace" id="mainNav">
+    <a href="#live"><i data-icon="cube"></i>Live 3D</a>
+    <a href="#analytics"><i data-icon="pulse"></i>Analytics</a>
+    <a href="#memory"><i data-icon="db"></i>Memory</a>
+  </nav>
+  <div class="right">
+    <a id="mcpBtn" href="#mcp" class="glassBtn"><i data-icon="plug"></i>MCP Studio</a>
+    <div id="health">
+      <button id="healthButton" aria-label="System telemetry and data pipeline" aria-expanded="false">
+        <span class="status" id="liveState">•••</span><time id="clock"></time>
+      </button>
+      <div id="services" class="panel"></div>
+    </div>
+    <button class="primary" id="openAsk"><i data-icon="spark"></i>Ask Hermes</button>
+  </div>
+</header>
+<main>
+  <button id="notice" hidden role="alert"></button>
+  <section id="live" class="page" aria-label="Kuala Lumpur transit twin">
+    <div id="stage">
+      <canvas id="city" aria-label="Kuala Lumpur transit twin"></canvas>
+      <div id="fallback" hidden></div>
+    </div>
+    <div id="tooltip" hidden></div>
+    <section class="metrics" aria-label="Network snapshot">
+      <a href="#analytics" class="panel"><span><i data-icon="people"></i>Network trips</span>
+        <strong id="total">—</strong><small id="published"></small>
+        <svg id="networkSpark" viewBox="0 0 100 40" aria-hidden="true"></svg></a>
+      <a href="#analytics" class="panel"><span><i data-icon="train"></i>KTM Komuter</span>
+        <strong id="ktm">—</strong><small id="share"></small>
+        <svg id="lineSpark" viewBox="0 0 100 40" aria-hidden="true"></svg></a>
+      <a href="#memory" class="panel" id="openIncidents"><span><i data-icon="alert"></i>Active incidents</span>
+        <strong id="active">—</strong><small id="dayFlag"></small><i class="jump">↗</i></a>
+      <a href="#memory" class="panel"><span><i data-icon="db"></i>Ops memory</span><div id="counts"></div></a>
+    </section>
+    <aside id="left" class="panel flyout">
+      <div class="heading"><h2><i data-icon="alert"></i>Flagged days <b id="flagCount"></b></h2>
+      <button class="toggle" aria-label="Toggle flagged days" aria-expanded="true" data-icon="left"></button></div>
+      <div class="body">
+        <div class="seg" id="severities"><button data-level="all" class="selected">All</button><button data-level="critical">Critical</button><button data-level="high">High</button></div>
+        <div id="alerts"></div>
+      </div>
+    </aside>
+    <aside id="right" class="panel flyout">
+      <div class="heading"><h2><i data-icon="route"></i>Station flows</h2><button class="toggle" aria-label="Toggle stations" aria-expanded="true" data-icon="right"></button></div>
+      <div class="body">
+        <form id="stations"><input type="search" id="station" list="names" placeholder="All stations" aria-label="Station" maxlength="100"><datalist id="names"></datalist><button aria-label="Find station" data-icon="search"></button></form>
+        <div class="chips" id="ranks"></div>
+        <div class="heading"><h3>Hourly trips</h3><b id="stationTrips"></b></div>
+        <div id="hours"></div>
+        <div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+        <div class="heading"><h3>Top corridors</h3><time id="hourLabel"></time></div>
+        <div id="corridors"></div>
+      </div>
+    </aside>
+    <div class="controlStack">
+      <div class="seg" id="views"><button class="selected" data-camera="City"><i data-icon="cube"></i>City</button><button data-camera="KL Sentral">KL Sentral</button><button data-camera="Corridors">Corridors</button><button id="orbit" aria-pressed="false"><i data-icon="orbit"></i>Orbit</button><button id="zenToggle" aria-pressed="false" title="Hide all panels (H)"><i data-icon="eyeOff"></i>Pure 3D</button></div>
+      <div class="panel scrubber">
+        <input id="date" type="date" aria-label="Observation date" required>
+        <button id="play" aria-label="Play" class="primary">▶</button>
+        <div id="instant"><b id="time">08:00</b><span id="volume"></span></div>
+        <input id="scrub" aria-label="Hour" type="range" min="0" max="23" value="8">
+        <button id="speed" aria-label="Playback speed">1x</button>
+      </div>
+    </div>
+    <div id="zenRestore" class="panel" hidden>
+      <button id="zenPlay" class="primary" aria-label="Play">▶</button>
+      <b id="zenTime">08:00</b>
+      <button id="zenExit" class="soft"><i data-icon="eye"></i>Show HUD</button>
+    </div>
+  </section>
+  <section id="analytics" class="page" hidden>
+    <article class="panel">
+      <div class="toolbar"><h2>Daily ridership</h2>
+        <div class="seg" id="presets"><button data-days="14">14D</button><button data-days="30">30D</button><button data-days="60" class="selected">60D</button><button data-days="90">90D</button></div>
+        <div class="dates"><input id="start" type="date" aria-label="Start date">→<input id="end" type="date" aria-label="End date"></div>
+      </div>
+      <div id="modes" class="choices"></div>
+      <div id="trend" role="img" aria-label="Daily ridership and anomalies"></div>
+      <div id="legend"><button id="baseline" aria-pressed="true">28-day baseline</button><button id="anomalies" aria-pressed="true">Anomalies</button></div>
+    </article>
+  </section>
+  <section id="mcp" class="page" hidden>
+    <div class="toolbar">
+      <div class="heading"><h2><i data-icon="plug"></i>MCP Studio</h2><div id="mcpStats" class="chips"></div></div>
+      <button id="mcpRefresh" class="soft"><i data-icon="refresh"></i>Re-Handshake</button>
+    </div>
+    <div class="mcpLayout">
+      <aside class="panel mcpSidebar">
+        <h3>Resources</h3>
+        <div id="mcpResources" class="mcpList"></div>
+        <h3>Tools</h3>
+        <div id="mcpTools" class="mcpList"></div>
+      </aside>
+      <article class="panel mcpWorkbench">
+        <div id="mcpHead"></div>
+        <div id="mcpEditor" hidden>
+          <textarea id="mcpArgs" rows="5" spellcheck="false" aria-label="MCP JSON Arguments"></textarea>
+          <div class="mcpActions">
+            <button id="mcpReset" class="soft" type="button">Load Example</button>
+            <button id="mcpRun" class="primary" type="button">Execute via MCP</button>
+          </div>
+        </div>
+        <div id="mcpOutput" class="scroller"></div>
+      </article>
+    </div>
+  </section>
+  <section id="memory" class="page" hidden>
+    <div class="toolbar"><div class="seg" id="tabs"><button class="selected" data-tab="incidents">Incidents</button><button data-tab="entities">Entities</button><button data-tab="facts">Facts</button></div>
+    <div id="statuses" class="seg"><button class="selected" data-status="all">All</button><button data-status="open">Open</button><button data-status="resolved">Resolved</button></div>
+    <button id="reload" class="soft"><i data-icon="refresh"></i>Refresh</button></div>
+    <div class="networkGrid" id="ledger">
+      <article class="panel"><div class="tableScroll" id="records"></div><div class="pager"><button id="prev">Previous</button><small id="page"></small><button id="next">Next</button></div></article>
+      <article class="panel"><h2>Incident timeline</h2><div id="history" class="timeline scroller"></div></article>
+    </div>
+    <div class="two">
+      <article class="panel"><div class="heading"><h2>Hybrid search</h2><div class="seg" id="searchTabs"><button class="selected" data-stab="results">Results</button><button data-stab="history">History <b id="searchHistCount">0</b></button></div></div>
+        <div class="choices" id="types">
+          <button aria-pressed="true" data-type="incidents">Incidents</button><button aria-pressed="true" data-type="entities">Entities</button><button aria-pressed="true" data-type="facts">Facts</button>
+          <span id="models" class="model"></span>
+          <label>Top <output id="limit">5</output><input id="topK" type="range" min="0" max="2" step="1" value="1"></label>
+        </div>
+        <form id="searchForm"><input id="query" required maxlength="500" aria-label="Memory query" placeholder="Search ops memory (e.g., KL Sentral ridership drop)"><button class="primary">Search</button></form>
+        <div id="searchReply" class="searchReply" hidden></div>
+        <div id="results" class="scroller" aria-live="polite"></div>
+        <div id="searchHistory" class="scroller histList" hidden></div>
+      </article>
+      <article class="panel guardPanel"><div class="heading"><h2><i data-icon="shield"></i>Input Sanitizer</h2><span id="guardMeta" class="model">Zero-echo filter</span></div>
+        <div id="examples" class="chips">
+          <button data-example="safe">Normal text</button>
+          <button data-example="0">Override</button>
+          <button data-example="1">Role tag</button>
+          <button data-example="2">SQL drop</button>
+          <button data-example="3">Zero-width</button>
+        </div>
+        <form id="guardForm"><input id="sample" maxlength="2000" aria-label="Text to inspect" required placeholder="Validate raw text against sanitizer rules"><button class="soft">Test</button></form>
+        <div id="guard" aria-live="polite"></div>
+        <div class="heading subhead"><h3>Audit log</h3><span id="guardHistCount" class="badge">0</span></div>
+        <div id="guardHistory" class="scroller histList"></div>
+      </article>
+    </div>
+  </section>
+  <section id="pipeline" class="page" hidden>
+    <div class="toolbar">
+      <div class="heading"><h2><i data-icon="filter"></i>Data Pipeline &amp; Quality</h2><span id="pipeUpdated" class="model"></span><span id="pipeSyncBadge" class="badge"></span></div>
+      <div class="right">
+        <button id="pipeSyncNow" class="primary"><i data-icon="refresh"></i>Check Upstream Now</button>
+        <button id="pipeRefresh" class="soft">Reload Report</button>
+      </div>
+    </div>
+    <article class="panel pipeSection">
+      <div class="heading"><h3>Ingestion &amp; Cleaning Ledger</h3><span class="model">storage.data.gov.my · CC BY 4.0</span></div>
+      <div class="tableScroll" id="pipeLedger"></div>
+    </article>
+    <div class="pipeGrid">
+      <article class="panel pipeSandbox">
+        <div class="heading">
+          <h3>Cleaner Sandbox</h3>
+          <div class="seg" id="pipeMode">
+            <button data-ds="ridership_od_komuter" class="selected">Symbolic OD</button>
+            <button data-ds="ridership_headline">Symbolic Headline</button>
+            <button data-ds="agentic_od">Agentic (Neuro-Symbolic)</button>
+          </div>
+        </div>
+        <small id="pipeHint">Deterministic symbolic fast path in memory. Zero Parquet files modified.</small>
+        <textarea id="pipeInput" class="codeBox" rows="9" spellcheck="false" aria-label="Dirty sample JSON rows"></textarea>
+        <div class="mcpActions">
+          <button id="pipeSample" class="soft" type="button">Reset Dirty Sample</button>
+          <button id="pipeRun" class="primary" type="button">Run Cleaner</button>
+        </div>
+        <div id="pipeSummary" class="statStrip"></div>
+        <div class="tableScroll" id="pipeOutput"></div>
+      </article>
+      <article class="panel">
+        <div class="heading"><h3>Enforced Schema Invariants</h3><span class="model">pipeline.py · agentic_cleaner.py</span></div>
+        <div class="tableScroll" id="pipeRules"></div>
+      </article>
+    </div>
+    <article class="panel pipeSection pipeAudit">
+      <div class="heading"><h3>Cleaning Decisions Audit (PostgreSQL)</h3><span id="pipeDecCount" class="badge">0</span></div>
+      <div class="tableScroll" id="pipeDecisions"></div>
+    </article>
+  </section>
+  <footer>Transit MY · data.gov.my (CC BY 4.0)</footer>
+</main>
+<dialog id="assistant" aria-label="Ask Hermes">
+  <div class="heading"><h2><i data-icon="spark"></i>Ask Hermes</h2><span id="askModel" class="model"></span><button id="closeAsk" aria-label="Close">✕</button></div>
+  <div id="thread" aria-live="polite"></div>
+  <div id="prompts" class="chips"><button>Investigate the Komuter drop on 9 Nov 2026.</button><button>Which corridors were busiest at KL Sentral on 9 Nov 2026?</button><button>Check if data.gov.my has new transit data and report cleaning quality.</button></div>
+  <form id="askForm"><input id="question" maxlength="800" required placeholder="Ask about the network…" aria-label="Ask Hermes"><button class="primary">Send</button></form>
+</dialog>
+</body></html>

@@ -1,0 +1,27 @@
+# NousResearch Hermes Agent 容器镜像（基于官方源码 + MCP extra 安装）
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HERMES_HOME=/app/hermes_home \
+    UV_LINK_MODE=copy
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# 安装 uv 并从 NousResearch/hermes-agent 官方仓库源码安装（启用 mcp 客户端支持）
+RUN pip install --no-cache-dir uv \
+    && git init /opt/hermes-agent \
+    && cd /opt/hermes-agent \
+    && git fetch --depth 1 https://github.com/NousResearch/hermes-agent.git a892beb8c6cd46b828145f73bc1285ed9da787e2 \
+    && git checkout --detach FETCH_HEAD \
+    && uv pip install --system -e ".[mcp]" \
+    && python -c "from tools.mcp.manager import discover_mcp_tools; from tools.registry import registry"
+
+RUN mkdir -p /app/hermes_home
+
+# 保持容器可交互及支持 docker compose exec 触发多会话 oneshot 演示
+CMD ["sleep", "infinity"]

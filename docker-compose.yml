@@ -1,0 +1,190 @@
+# 马来西亚城市运营监控 AI 助手 —— Docker Compose 全栈编排
+# 包含：
+#   1. postgres      : PostgreSQL 16 + pgvector（持久化混合检索记忆存储，卷挂载重启不丢）
+#   2. mcp-server    : 自研 Python FastMCP Server（提供城市交通数据分析、异常检测与持久记忆工具/资源）
+#   3. hermes-agent  : NousResearch Hermes Agent（作为 MCP Client 连接 mcp-server）
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: city-ops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-city_ops}
+      POSTGRES_USER: ${POSTGRES_USER:-city_ops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_password}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5439}:5432"
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-city_ops} -d ${POSTGRES_DB:-city_ops}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  mcp-server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mcp
+    container_name: city-ops-mcp-server
+    restart: unless-stopped
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-city_ops}
+      POSTGRES_USER: ${POSTGRES_USER:-city_ops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_password}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      MEMORY_DEDUP_SIMILARITY_THRESHOLD: ${MEMORY_DEDUP_SIMILARITY_THRESHOLD:-0.88}
+      MEMORY_RRF_K: ${MEMORY_RRF_K:-60}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8000
+      MCP_TRANSPORT: streamable-http
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      FASTEMBED_CACHE_PATH: /app/.cache/fastembed
+      HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
+    ports:
+      - "127.0.0.1:${MCP_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+      - ./.cache/fastembed:/app/.cache/fastembed
+
+  data-sync:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mcp
+    container_name: city-ops-data-sync
+    restart: unless-stopped
+    profiles: ["full"]
+    command: ["python", "scripts/fetch_and_clean_data.py", "--watch"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/data_sync_healthy"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-city_ops}
+      POSTGRES_USER: ${POSTGRES_USER:-city_ops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_password}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      FASTEMBED_CACHE_PATH: /app/.cache/fastembed
+      HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      SYNC_INTERVAL_HOURS: ${SYNC_INTERVAL_HOURS:-6}
+      SYNC_OD_DAYS: ${SYNC_OD_DAYS:-90}
+    volumes:
+      - ./data:/app/data
+      - ./.cache/fastembed:/app/.cache/fastembed
+
+  hermes-agent:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.hermes
+    container_name: city-ops-hermes-agent
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mcp-server:
+        condition: service_healthy
+    environment:
+      HERMES_HOME: /app/hermes_home
+      PYTHONPATH: /app/guard
+      MCP_SERVER_URL: http://mcp-server:8000/mcp
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+    volumes:
+      - ./config/hermes:/app/config/hermes:ro
+      - ./scripts:/app/scripts:ro
+      - ./src/city_ops/security/sanitizer.py:/app/guard/sanitizer.py:ro
+      - hermes_home:/app/hermes_home
+    command:
+      - /bin/sh
+      - -c
+      - |
+        if [ -f /app/config/hermes/config.yaml ]; then
+          cp /app/config/hermes/config.yaml "$${HERMES_HOME}/config.yaml"
+        fi
+        exec python /app/scripts/hermes_runner.py
+    expose: ["8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    stdin_open: true
+    tty: true
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mcp
+    container_name: city-ops-dashboard
+    profiles: ["full"]
+    restart: unless-stopped
+    command: ["python", "-m", "city_ops.dashboard.app"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mcp-server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    environment:
+      DASHBOARD_HOST: 0.0.0.0
+      MCP_HEALTH_BASE: http://mcp-server:8000
+      HERMES_RUNNER_URL: http://hermes-agent:8001
+      POSTGRES_DB: ${POSTGRES_DB:-city_ops}
+      POSTGRES_USER: ${POSTGRES_USER:-city_ops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_password}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      PGOPTIONS: "-c default_transaction_read_only=on"
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      MEMORY_RRF_K: ${MEMORY_RRF_K:-60}
+      FASTEMBED_CACHE_PATH: /app/.cache/fastembed
+      HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
+      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+    volumes:
+      - ./data/processed:/app/data/processed:ro
+      - ./logs:/app/logs:ro
+      - ./.cache/fastembed:/app/.cache/fastembed
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  pgvector_data:
+  fastembed_cache:
+  hermes_home:

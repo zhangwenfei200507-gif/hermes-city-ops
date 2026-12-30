@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hermes-city-ops"
+version = "0.1.0"
+description = "基于 Hermes Agent、FastMCP 与 pgvector 混合检索持久记忆的马来西亚城市运营监控 AI 助手"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp>=2.10.0",
+    "mcp>=1.10.0",
+    "httpx>=0.27.0",
+    "starlette>=0.41",
+    "uvicorn>=0.32",
+    "pandas>=2.2.0",
+    "tzdata>=2024.1",
+    "pyarrow>=17.0.0",
+    "numpy>=1.26.0",
+    "pydantic>=2.8.0",
+    "pydantic-settings>=2.4.0",
+    "psycopg[binary]>=3.2.0",
+    "pgvector>=0.3.5",
+    "fastembed>=0.4.0",
+    "pyyaml>=6.0.2",
+    "python-dotenv>=1.0.1",
+    "rich>=13.8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.6.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"city_ops.dashboard" = ["static/*", "static/vendor/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

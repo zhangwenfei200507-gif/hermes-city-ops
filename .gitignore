@@ -1,0 +1,46 @@
+# Python 字节码与缓存
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# 本地虚拟环境与模型缓存
+.venv/
+venv/
+.cache/
+
+# 敏感配置与密钥（严禁提交）
+.env
+.env.local
+.env.*.local
+config/hermes/config.yaml
+config/hermes/.env
+.hermes_home/
+
+# 下载的原始数据、清洗产物与本地数据库卷
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+*.parquet
+*.csv
+*.db
+*.sqlite3
+
+# 运行日志（保留显式用于提交演示的 logs/demo_*.log 时可通过 git add -f 或放行规则）
+logs/*.tmp
+*.log
+!logs/demo_multisession_transcript.log
+!logs/demo_multisession_report.md
+docs/demo_video/
+
+# IDE 与系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
