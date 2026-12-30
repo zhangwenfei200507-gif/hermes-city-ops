@@ -1,6 +1,10 @@
 # Transit MY
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-hermes.zwf--hub.duckdns.org-16a34a)](https://hermes.zwf-hub.duckdns.org)
+
 **A smart-city transit assistant for Malaysia built with Hermes Agent, a Python MCP server, and PostgreSQL memory**
+
+- **Live Demo**: https://hermes.zwf-hub.duckdns.org
 
 Imagine you are on shift monitoring Klang Valley public transport. Suddenly, KTM Komuter ridership drops by 35% in one day. You need fast answers: *Which stations were affected? Did trips bounce back the next day? And if the system restarts overnight, will the AI assistant still remember yesterday's issue instead of starting from scratch?*
 
