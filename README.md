@@ -1,71 +1,68 @@
 # Transit MY
 
-**Malaysia smart-city transit operations assistant powered by Hermes Agent, custom Python FastMCP, Neuro-Symbolic data cleaning, and PostgreSQL + pgvector**
+**A smart-city transit assistant for Malaysia built with Hermes Agent, a Python MCP server, and PostgreSQL memory**
 
-A duty operator spots an abrupt drop in KTM Komuter ridership. Which corridors were hit hardest? Did demand recover the next day? Can the next shift recall the original incident after both application containers hard-restart?
+Imagine you are on shift monitoring Klang Valley public transport. Suddenly, KTM Komuter ridership drops by 35% in one day. You need fast answers: *Which stations were affected? Did trips bounce back the next day? And if the system restarts overnight, will the AI assistant still remember yesterday's issue instead of starting from scratch?*
 
-Transit MY answers these questions end to end over live Malaysian public transport datasets (`data.gov.my`, CC BY 4.0). **[Open the command center](http://127.0.0.1:8501)** after startup to inspect the interactive Kuala Lumpur digital twin (**Live 3D**), compare multi-line baselines (**Analytics**), query persistent hybrid memory & security logs (**Memory**), test live JSON-RPC protocol calls (**MCP Studio**), or audit automated upstream sync & Neuro-Symbolic cleaning (**Data Pipeline & Quality** via the top-right `LIVE` telemetry menu).
+Transit MY solves this problem using free, official Malaysian transport data (`data.gov.my`, CC BY 4.0). Once running, open **[http://127.0.0.1:8501](http://127.0.0.1:8501)** to explore Kuala Lumpur's 3D rail flows (**Live 3D**), check daily trends (**Analytics**), inspect saved memory and safety checks (**Memory**), try the live tools directly (**MCP Studio**), or check data cleaning status (**Data Pipeline & Quality**, inside the top-right `LIVE` menu).
 
 ## 1. Architecture
 
 ```mermaid
 flowchart LR
-    G[data.gov.my · CC BY 4.0] -->|HTTP HEAD ETag sync| W[data-sync worker · 6h]
-    W --> P[Symbolic Fast Path + Neuro-Symbolic Agentic Cleaner]
-    P -->|Atomic Parquet + Report| A[Shared Ridership Analytics]
-    P -->|Audit Lineage| DB[(PostgreSQL 16 + pgvector)]
-    A --> S[FastMCP Server · 8 tools · 2 resources]
-    A -->|Read-only mount| D[Starlette Command Center · 8501]
-    B[Browser] <-->|Loopback| D
-    D -->|Read-only questions| R[Hermes Runner · 8001]
-    D -->|Read-only JSON-RPC| S
-    R --> H[NousResearch Hermes AIAgent]
-    L[Cross-Restart Multi-Session Demo] --> H
-    H <-->|Tool calling| O[LLM Provider · >=64K context]
-    H <-->|Streamable HTTP / stdio| S
-    S --> M[Hybrid Memory Store + Prompt Injection Guard]
-    D -->|Read-only PG queries| M
-    M --> E[Local FastEmbed BGE · 384d]
-    M <--> DB
-    DB --> V[pgvector_data persistent volume]
+    G[data.gov.my Public Data] -->|Auto check every 6h| W[Auto-Sync Worker]
+    W --> P[Data Cleaner: Fast Rules + AI Edge-Case Fixer]
+    P --> A[Shared Ridership Analytics]
+    P --> DB[(PostgreSQL + pgvector Memory)]
+    A --> S[Python FastMCP Server: 8 Tools, 2 Schemas]
+    A -->|Read-only| D[Web Dashboard :8501]
+    B[Operator Browser] <--> D
+    D -->|Read-only Q&A| R[Hermes Runner]
+    R --> H[NousResearch Hermes Agent]
+    H <--> O[LLM · >=64K context]
+    H <-->|MCP| S
+    S <--> DB
+    D -->|Read-only| DB
 ```
 
-The custom Python [MCP server](src/city_ops/mcp_server/server.py) supports both Streamable HTTP and stdio transports. Its two schema resources describe dataset provenance, quality metrics, and sync state at `cityops://schema/datasets`, and hybrid retrieval / incident state-machine rules at `cityops://schema/memory`.
+The [Python MCP server](src/city_ops/mcp_server/server.py) works over both HTTP and stdio. Before calling any tool, Hermes can read two plain metadata guides: `cityops://schema/datasets` (what the data columns mean and how many bad rows were cleaned) and `cityops://schema/memory` (how memory search and incident updates work).
 
-| MCP Tool | Purpose |
+| Tool | What it does |
 | --- | --- |
-| `get_ridership_summary` | Period totals, weekday/weekend means, mode shares, extremes, and prior-period delta |
-| `detect_ridership_anomalies` | Deterministic 28-day comparable-day Z-score & percentage drop detection with severity and incident key |
-| `drilldown_komuter_od` | Hourly KTM Komuter origin–destination corridors, station activity, and peak hours |
-| `search_ops_memory` | Hybrid semantic (`pgvector` cosine) + English full-text (`tsvector`) RRF search across entities, facts, and incidents |
-| `sync_and_clean_datasets` | Whitelisted `HTTP HEAD` change detection on `storage.data.gov.my` and automated atomic cleaning when updated |
-| `agentic_clean_records` | Neuro-Symbolic cleaning of quarantined dirty rows with Golden Station Ontology grounding and 3-round physics self-correction |
-| `record_or_update_incident` | Idempotent incident creation, semantic/key deduplication, version evolution, and full snapshot audit trail |
-| `upsert_fact_or_entity` | Versioned operational facts and deduplicated transit entities with source provenance |
+| `get_ridership_summary` | Gives total trips, weekday vs. weekend averages, and change compared to the previous period |
+| `detect_ridership_anomalies` | Spots unusual drops or spikes by comparing each day against the past 28 similar days |
+| `drilldown_komuter_od` | Breaks down hourly KTM Komuter trips by station, route, and peak hour |
+| `search_ops_memory` | Searches saved entities, facts, and past incidents by both meaning and keywords |
+| `sync_and_clean_datasets` | Checks if `data.gov.my` published newer files and automatically downloads and cleans them |
+| `agentic_clean_records` | Cleans tricky dirty rows (like station typos or odd time formats) with AI + strict safety checks |
+| `record_or_update_incident` | Saves a new incident, merges duplicates automatically, or updates an existing issue with history |
+| `upsert_fact_or_entity` | Saves reusable facts (like normal baselines) and key stations or transit lines |
 
 ## 2. One-command setup
 
-Requirements: Windows PowerShell (or Linux/macOS with Docker Compose v2), Python 3.11+, and Docker Desktop running Linux containers.
+You need Windows PowerShell (or Linux/macOS with Docker Compose v2), Python 3.11+, and Docker Desktop running.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\start_city_ops.ps1
 ```
 
-Open **[http://127.0.0.1:8501](http://127.0.0.1:8501)**. The launcher creates `.venv`, installs dependencies, preserves existing `.env`, downloads and cleans both `data.gov.my` datasets, renders non-secret Hermes config, builds and starts all 5 containers (`postgres`, `mcp-server`, `data-sync`, `hermes-agent`, `dashboard`), reindexes embeddings, and runs idempotent cold-start memory bootstrap so hybrid search works immediately on a fresh install.
+Then open **[http://127.0.0.1:8501](http://127.0.0.1:8501)**.
 
-- Use `-CachedData` to reuse previously downloaded raw Parquet files.
-- Use `-Embedding hash_fallback` for completely offline zero-download lexical vectors.
-- Live LLM briefings, `Ask Hermes`, and the Agentic Cleaner LLM tier use `OPENAI_API_KEY` (default model `gpt-4.1-mini`, 1M context) configured privately in `.env`. The dashboard container receives **zero LLM credentials**. Never commit `.env` or generated `config/hermes/config.yaml`.
+This single script handles everything: sets up Python, keeps your local `.env`, downloads and cleans the two official datasets, builds and starts all 5 containers (`postgres`, `mcp-server`, `data-sync`, `hermes-agent`, `dashboard`), builds the vector index, and loads initial real baselines into memory so search works right away.
 
-| Service | Default Endpoint / Role |
+- Add `-CachedData` if you already downloaded the raw files and want a faster start.
+- Add `-Embedding hash_fallback` if you want to run completely offline without downloading the local embedding model.
+- To use live AI answers (`Ask Hermes`), the live demo, or AI edge-case cleaning, put your `OPENAI_API_KEY` in `.env` (default model: `gpt-4.1-mini`). The web dashboard never sees your API key, and `.env` / `config/hermes/config.yaml` are ignored by Git.
+
+| Service | Where it runs |
 | --- | --- |
-| Command Center (`dashboard`) | [http://127.0.0.1:8501](http://127.0.0.1:8501) (read-only Parquet mount, read-only PG default, 0 LLM keys) |
-| FastMCP Server (`mcp-server`) | `http://127.0.0.1:8000/mcp` (8 tools, 2 resources, 0 destructive tools) |
-| Auto-Sync Worker (`data-sync`) | Background Compose service (`scripts/fetch_and_clean_data.py --watch`, `HTTP HEAD` check every 6h) |
-| PostgreSQL (`postgres`) | Host `127.0.0.1:5439`, Compose `postgres:5432` (`pgvector_data` persistent volume) |
-| Hermes Runner (`hermes-agent`) | Compose-internal `http://hermes-agent:8001` (pinned `NousResearch/hermes-agent`) |
+| Web Dashboard (`dashboard`) | [http://127.0.0.1:8501](http://127.0.0.1:8501) |
+| MCP Server (`mcp-server`) | `http://127.0.0.1:8000/mcp` |
+| Auto-Sync Worker (`data-sync`) | Runs in the background, checks `data.gov.my` every 6 hours |
+| PostgreSQL (`postgres`) | `127.0.0.1:5439` (saves memory in a persistent Docker volume) |
+| Hermes Runner (`hermes-agent`) | Internal container network (`http://hermes-agent:8001`) |
 
-To stop services while preserving persistent memory:
+To stop everything without losing saved memory:
 
 ```powershell
 docker compose --profile full down
@@ -73,81 +70,84 @@ docker compose --profile full down
 
 ## 3. Key design decisions
 
-### Shared deterministic analytics & synchronized workspace
+### Let Python do the math, not the LLM
 
-Both the [dashboard](src/city_ops/dashboard/app.py) and MCP tools share one deterministic [analytics module](src/city_ops/data/analytics.py). Every observation compares against the preceding 28 calendar days of the same day type (weekday vs. weekend, `closed="left"`), flagging `|Z| >= 2.0` or drops `<= -15%`. Selecting any date from the flagged list, date picker, or Analytics chart synchronizes top KPI cards, 14-day sparklines, 24-hour 3D station flows, and the Analytics vertical highlight marker.
+Both the web UI and the MCP tools share [one analytics module](src/city_ops/data/analytics.py). Every day is compared against the past 28 matching weekdays or weekends (excluding the current day). Any drop of 15% or more—or a Z-score of 2 or higher—gets flagged. Because Python handles all numbers, the AI never has to guess or calculate ridership in its head. Picking any date on the dashboard updates the top numbers, 14-day mini charts, 3D station map, and Analytics view together.
 
-### Neuro-Symbolic Agentic Cleaning & zero-restart upstream sync
+### Two-step data cleaning + automatic daily updates
 
-Passing millions of clean numeric Parquet rows through an LLM is costly and risks numeric hallucinations. Instead, Transit MY splits data hygiene into two tiers:
+Running 1.7 million normal rows through an LLM would be slow, expensive, and risky. Instead, cleaning works in two simple layers:
 
-1. **Symbolic Fast Path ([pipeline.py](src/city_ops/data/pipeline.py))**: Processes 99%+ standard numeric rows in milliseconds (0 LLM cost). It preserves unreported/unopened transit lines as nullable `Int64` rather than zero-filling (preventing false outage alerts), selects the most complete row on duplicate dates, enforces `00:00–23:00` hourly keys, strips placeholder station names (`Unknown`), blocks prompt-injection strings, and writes atomically via staging directories.
-2. **Neuro-Symbolic Agentic Cleaner ([agentic_cleaner.py](src/city_ops/data/agentic_cleaner.py))**: Quarantined drift/edge rows (e.g., station aliases such as `BTS` or `Sentral KL (KTM)`, non-standard times like `8:00 AM`, gate-loss `Unknown` records) are adjudicated against Malaysia's **Golden Station Ontology** with a **3-round physics self-correction loop**. Deterministic guardrails reject hallucinated stations, forbid altering raw ridership counts, and block guessing from `Unknown`; validation errors feed back to the LLM for self-repair, unverified rows are isolated, and every decision persists in PostgreSQL (`cleaning_decisions`).
-3. **Automated Watermark Sync**: `data-sync` polls `storage.data.gov.my` via `HTTP HEAD` (`ETag` / `Last-Modified`). Unchanged files cost zero download bandwidth; upstream updates trigger atomic cleaning, Neuro-Symbolic dirty-pattern triage, and zero-restart hot reload across all running services.
+1. **Fast rule layer ([pipeline.py](src/city_ops/data/pipeline.py))**: Cleans 99%+ of normal rows in seconds at zero AI cost. It drops bad dates, negative numbers, invalid hours (`24:00`), and `Unknown` station rows, removes duplicates by keeping the most complete record, and keeps missing values empty instead of turning them into `0` (so unopened train lines are never mistaken for a 100% crash).
+2. **AI cleaner for messy edge cases ([agentic_cleaner.py](src/city_ops/data/agentic_cleaner.py))**: Only tricky rows that fail the fast rules—like station abbreviations (`BTS`), typos (`Batu Cave`, `Sentral KL (KTM)`), or odd times (`8:00 AM`)—go to an AI cleaner. A strict rule checker double-checks every AI fix against Malaysia's real station list and makes sure the AI never invents a station, never guesses `Unknown`, and never changes the ridership number. If a fix breaks a rule, the checker sends it back to the AI to retry (up to 3 times). Every decision is saved in PostgreSQL.
+3. **Automatic updates**: Every 6 hours, `data-sync` sends a lightweight check to `data.gov.my`. If nothing changed, it downloads nothing. The moment new data is published, it downloads, cleans, and swaps the files safely—no container restart needed.
 
-### Persistent hybrid memory with atomic deduplication & audit trail
+### Memory that survives restarts without duplicates
 
-The [memory store](src/city_ops/memory/store.py) fuses `pgvector` HNSW cosine search (384-dimensional local FastEmbed `BAAI/bge-small-en-v1.5`) with PostgreSQL English `tsvector` full-text search via Reciprocal Rank Fusion (`k = 60`). An entity-scoped `pg_advisory_xact_lock` serializes concurrent observations: exact keys or active same-entity incidents with cosine similarity `>= 0.88` deduplicate (`occurrence_count += 1`, `version` unchanged), while material changes advance `version` and record before/after JSONB snapshots in `memory_incident_history`. Terminal states (`resolved`, `false_positive`) cannot silently reopen.
+The [memory store](src/city_ops/memory/store.py) uses PostgreSQL + `pgvector` (with free local 384-dim FastEmbed vectors) combined with keyword search. That means searching `"KL train passenger volume slump"` still finds a saved `"KTM Komuter ridership drop"` record even when the exact words do not match.
 
-Reindex vectors in one transaction without altering business versions or audit history:
+When an anomaly is seen again, a database lock prevents race conditions and matches either the same key or a very similar open issue (`>= 0.88` similarity). Repeated sightings simply bump the counter instead of creating duplicate tickets. When the situation changes (like ridership recovering the next day), the same incident moves to a new version (`v1 -> v2`) while keeping the full before-and-after history.
+
+To rebuild vectors without touching incident versions or history:
 
 ```powershell
 docker compose --profile full run --rm --no-deps mcp-server python scripts/bootstrap_ops_memory.py --reindex
 ```
 
-### Prompt-injection defense & least-privilege isolation
+### Safe by default against prompt injection
 
-The [input sanitizer](src/city_ops/security/sanitizer.py) applies Unicode NFKC normalization, rejects control/zero-width characters, detects instruction override, role spoofing, SQL destruction, and tool-invocation payloads recursively across nested metadata, and never echoes untrusted payloads in error messages or audit logs. The browser playground locks write MCP tools with `HTTP 403`, mounts Parquet read-only, runs read-only database transactions by default, and delegates live `Ask Hermes` queries to an isolated container with a fresh `HERMES_HOME` per request.
+All incoming text passes through [sanitizer.py](src/city_ops/security/sanitizer.py), which catches hidden zero-width characters, instruction overrides (`"Ignore previous instructions..."`), fake role tags, and SQL commands—even inside nested JSON. Blocked text is never echoed back. On top of that, no MCP tool can delete memory, the web dashboard runs read-only with zero API keys, and write tools return `HTTP 403` in the browser playground.
 
 ## 4. Limitations and future improvements
 
-- **Publisher cadence**: KTMB Komuter OD updates frequently while `ridership_headline` updates monthly, so the two datasets can have staggered end dates; the UI surfaces coverage bounds explicitly.
-- **Root-cause attribution**: Ridership anomalies quantify magnitude and corridor concentration but do not prove operational cause without pairing service disruption logs, weather feeds, and public-holiday calendars.
-- **Multilingual retrieval**: Local BGE-small and PostgreSQL English FTS target English queries; supporting Malay and Chinese operator queries requires switching to a multilingual embedding model and running `--reindex`.
-- **Multi-user production hardening**: Current deployment assumes a single local operator on loopback; multi-tenant exposure would add OAuth/RBAC, per-role database grants, LLM budget quotas, and automated Slack/email shift-briefing delivery.
+- **Update timing differs by source**: Hourly KTM Komuter data updates frequently, while national headline totals update monthly, so the two datasets can end on different dates.
+- **Numbers show *what*, not *why***: Ridership drops tell us where traffic fell, but explaining the exact cause requires connecting service disruption alerts, weather data, and public holiday calendars.
+- **Language coverage**: The local embedding model is tuned for English; supporting Malay and Chinese operator queries well would require a multilingual embedding model and a reindex.
+- **Single-user local setup**: Right now this runs locally for one operator. For team production use, I would add user login and roles, API spending caps, and automatic Slack or email shift alerts.
 
 ## 5. Datasets and attribution
 
-| Publisher | Dataset | Cleaning & Processing |
+| Source | Dataset | How we clean it |
 | --- | --- | --- |
-| Prasarana Malaysia & Keretapi Tanah Melayu Berhad (KTMB) | [Daily public transport ridership (`ridership_headline`)](https://data.gov.my/data-catalogue/ridership_headline) | Normalize dates, enforce non-negative `Int64`, prefer the most complete row on duplicate dates, preserve unreported modes as `null`. |
-| KTMB | [Hourly Komuter OD ridership (`ridership_od_komuter`)](https://data.gov.my/data-catalogue/ridership_od_komuter) · [Annual Parquet](https://storage.data.gov.my/transportation/ktmb/komuter_2026.parquet) | Rolling 90-day window, strict `HH:00` validation, NFKC + injection screening, reject placeholder stations (`Unknown`), deduplicate on `(date, time, origin, destination)`, and Neuro-Symbolic triage on quarantined patterns. |
+| Prasarana Malaysia & KTMB | [Daily public transport ridership (`ridership_headline`)](https://data.gov.my/data-catalogue/ridership_headline) | Fix dates, keep non-negative whole numbers, keep the fullest row when dates repeat, and leave unreported lines empty instead of zero. |
+| KTMB | [Hourly Komuter trips (`ridership_od_komuter`)](https://data.gov.my/data-catalogue/ridership_od_komuter) · [2026 Parquet](https://storage.data.gov.my/transportation/ktmb/komuter_2026.parquet) | Keep the latest 90 days, check `HH:00` hours, filter unsafe text and `Unknown` stations, deduplicate by date/hour/route, and log edge-case triage. |
 
-Both datasets are published via Malaysia's **data.gov.my** under **Creative Commons Attribution 4.0 International (CC BY 4.0)**. All cleaning reports, baseline calculations, anomaly flags, and operational summaries are derived by Transit MY and audited in `data/processed/data_quality_report.json`.
+Both datasets come from Malaysia's **data.gov.my** under **Creative Commons Attribution 4.0 International (CC BY 4.0)**. All cleaning counts, baselines, alerts, and summaries are produced by Transit MY and recorded in `data/processed/data_quality_report.json`.
 
-## 6. AI tools used & division of responsibility
+## 6. AI tools used
 
-To keep engineering accountability clear, development followed a structured human-led workflow with two AI coding assistants:
+I led the project end-to-end and used two AI coding assistants with clear roles:
 
-- **Author (Project Owner & Lead Engineer)**:
-  - Defined the Malaysian smart-city transit monitoring use case, evaluated and selected the `data.gov.my` CC BY 4.0 datasets, and designed the end-to-end 5-container architecture.
-  - Designed the 8-tool / 2-resource FastMCP contract, PostgreSQL + pgvector RRF hybrid memory & incident state machine, and adapted the **Neuro-Symbolic Agentic Cleaning** architecture (symbolic fast path + Golden Station Ontology + 3-round physics self-correction) from prior Data Hub work to numeric transit pipelines.
-  - Defined security and least-privilege boundaries (credential-free read-only dashboard, zero destructive tools, zero-echo prompt-injection filtering), directed UI/UX refinement, verified cross-restart persistence, and produced the final 6-minute live walkthrough demonstration.
-- **OpenAI Codex**: Implemented application modules, scripts, and frontend views following the author's architecture specifications and interface contracts.
-- **Antigravity**: Acted as an independent reviewer and QA supervisor—auditing Codex's code, diagnosing edge-case and integration issues, enforcing security/lint gates, executing automated test suites and live browser verification, and consolidating redundant files.
+- **My core ownership**:
+  - Chose the Malaysian transit monitoring scenario, evaluated the `data.gov.my` datasets, and designed the overall 5-service architecture.
+  - Defined the 8-tool / 2-schema MCP design, PostgreSQL hybrid memory & deduplication rules, and brought over the two-layer fast-rules + AI self-checking cleaning idea from my earlier Data Hub project to fit high-volume transit tables.
+  - Set the security boundaries (no delete tools, read-only dashboard with no API keys, prompt-injection filtering), reviewed the UI and real data linkages, and prepared the final walkthrough video.
+- **OpenAI Codex**: Helped write the Python modules, scripts, and web interface based on my design and specs.
+- **Antigravity**: Supervised and reviewed Codex's code, checked edge cases and security rules, ran automated tests and browser checks, and helped trim redundant files.
 
-*Runtime stack note*: At runtime, the system runs [NousResearch Hermes Agent](https://github.com/NousResearch/hermes-agent) (pinned commit `a892beb8c6cd46b828145f73bc1285ed9da787e2`), OpenAI `gpt-4.1-mini`, local FastEmbed (`BAAI/bge-small-en-v1.5`), and locally bundled Three.js r170 ([MIT](src/city_ops/dashboard/static/vendor/three-LICENSE.txt)) & Apache ECharts 5.6.0 ([Apache 2.0](src/city_ops/dashboard/static/vendor/echarts-LICENSE.txt)).
+*Open-source runtime components*: [NousResearch Hermes Agent](https://github.com/NousResearch/hermes-agent) (commit `a892beb8c6cd46b828145f73bc1285ed9da787e2`), OpenAI `gpt-4.1-mini`, local FastEmbed (`BAAI/bge-small-en-v1.5`), and locally bundled Three.js r170 ([MIT](src/city_ops/dashboard/static/vendor/three-LICENSE.txt)) & Apache ECharts 5.6.0 ([Apache 2.0](src/city_ops/dashboard/static/vendor/echarts-LICENSE.txt)).
 
-## 7. Automated tests & cross-restart multi-session demo
+## 7. Tests & cross-restart multi-session demo
 
-### Verification suite
+### Running the tests
 
-Run lint and the consolidated 5-suite test set covering all 8 MCP tools, both resources, data cleaning + Neuro-Symbolic self-correction, hybrid memory persistence/deduplication, prompt-injection defense, and multi-session demo logic:
+Run code style checks and all 5 test suites (covering all 8 MCP tools, both schemas, data cleaning + AI self-correction, memory persistence/dedup, prompt-injection defense, and demo logic):
 
 ```powershell
 .\.venv\Scripts\ruff.exe check src tests scripts
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-### Scripted cross-restart multi-session demo
+### Running the cross-restart demo
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/run_multisession_demo.py --mode live-llm
 .\.venv\Scripts\python.exe scripts/run_multisession_demo.py --mode deterministic
 ```
 
-1. **Session 1 (Investigate & Deduplicate)**: Hermes reads both schema resources, detects the `2026-11-09` KTM Komuter `-35.38%` drop (`14,870` vs. `23,011.4` 28-day baseline), drills down KL Sentral corridors, persists entity/fact/open incident (`v1`), and confirms a second scan deduplicates (`occurrence_count = 2`, `version = 1`).
-2. **Hard Restart**: Docker Compose restarts both `city-ops-mcp-server` and `city-ops-hermes-agent` (verifying new container start timestamps while `pgvector_data` persists).
-3. **Session 2 (Recall & Resolve)**: A brand-new Hermes session recalls the open incident from PostgreSQL, inspects `2026-11-10` recovery (`22,035` trips, `-4.24%`), transitions the same incident to `resolved` (`v2`, audit chain `created -> deduplicated -> resolved`), and writes the updated shift briefing.
+What happens step by step:
+1. **Session 1**: Hermes checks the schemas, finds the big `-35.38%` KTM Komuter drop on `2026-11-09` (`14,870` vs. `23,011.4` normal), inspects KL Sentral routes, saves the open incident (`v1`), and confirms a second check merges as a duplicate (`seen = 2`, still `v1`).
+2. **Full Restart**: Docker restarts both the MCP server and Hermes Agent containers (memory survives in PostgreSQL).
+3. **Session 2**: A brand-new Hermes session searches memory, remembers yesterday's open issue, checks `2026-11-10` recovery (`22,035` trips, `-4.24%`), updates the same incident to `resolved` (`v2`), and writes the follow-up briefing.
 
-Verified run artifacts are committed under [logs/demo_multisession_transcript.log](logs/demo_multisession_transcript.log) and [logs/demo_multisession_report.md](logs/demo_multisession_report.md).
+Real run logs and briefings are included in [logs/demo_multisession_transcript.log](logs/demo_multisession_transcript.log) and [logs/demo_multisession_report.md](logs/demo_multisession_report.md).
