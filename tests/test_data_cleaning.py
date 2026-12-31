@@ -274,7 +274,7 @@ def test_agentic_cleaner_physics_guardrail_and_self_correction_loop(db_url: str)
             }
         )
 
-    res = TransitAgenticCleaner(ontology, model="gpt-4.1-mini", llm_caller=fake_llm).clean_od_batch(
+    res = TransitAgenticCleaner(ontology, model="gpt-6-luna", llm_caller=fake_llm).clean_od_batch(
         rows
     )
     assert len(calls) == 2 and res["stats"]["repair_attempts"] == 1

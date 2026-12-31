@@ -53,7 +53,7 @@ services:
       MCP_PORT: 8000
       MCP_TRANSPORT: streamable-http
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+      LLM_MODEL: ${LLM_MODEL:-gpt-6-luna}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       FASTEMBED_CACHE_PATH: /app/.cache/fastembed
       HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
@@ -90,7 +90,7 @@ services:
       FASTEMBED_CACHE_PATH: /app/.cache/fastembed
       HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+      LLM_MODEL: ${LLM_MODEL:-gpt-6-luna}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       SYNC_INTERVAL_HOURS: ${SYNC_INTERVAL_HOURS:-6}
       SYNC_OD_DAYS: ${SYNC_OD_DAYS:-90}
@@ -117,7 +117,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-openai}
-      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+      LLM_MODEL: ${LLM_MODEL:-gpt-6-luna}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
     volumes:
       - ./config/hermes:/app/config/hermes:ro
@@ -173,7 +173,7 @@ services:
       MEMORY_RRF_K: ${MEMORY_RRF_K:-60}
       FASTEMBED_CACHE_PATH: /app/.cache/fastembed
       HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
-      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+      LLM_MODEL: ${LLM_MODEL:-gpt-6-luna}
     volumes:
       - ./data/processed:/app/data/processed:ro
       - ./logs:/app/logs:ro

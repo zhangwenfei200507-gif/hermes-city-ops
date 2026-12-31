@@ -46,7 +46,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self.reply(200, {"ready": bool(os.getenv("OPENAI_API_KEY")),
-                                    "model": os.getenv("LLM_MODEL", "gpt-4.1-mini")})
+                                    "model": os.getenv("LLM_MODEL", "gpt-6-luna")})
         self.reply(404, {})
 
     def do_POST(self):

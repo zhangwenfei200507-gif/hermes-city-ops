@@ -302,7 +302,7 @@ class TransitAgenticCleaner:
             or cfg.llm_base_url
             or "https://api.openai.com/v1"
         ).rstrip("/")
-        self.model = model or os.getenv("LLM_MODEL") or cfg.llm_model or "gpt-4.1-mini"
+        self.model = model or os.getenv("LLM_MODEL") or cfg.llm_model or "gpt-6-luna"
         self._llm_caller = llm_caller
 
     @property
@@ -312,6 +312,17 @@ class TransitAgenticCleaner:
     def _call_llm(self, messages: list[dict[str, str]]) -> str:
         if self._llm_caller is not None:
             return self._llm_caller(messages)
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "temperature": 0.0,
+        }
+        if self.model.lower().startswith(("gpt-5", "gpt-6")):
+            payload["max_completion_tokens"] = 1200
+            payload["reasoning_effort"] = "none"
+        else:
+            payload["max_tokens"] = 1200
         with httpx.Client(timeout=45) as client:
             resp = client.post(
                 f"{self.base_url}/chat/completions",
@@ -319,13 +330,7 @@ class TransitAgenticCleaner:
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json",
                 },
-                json={
-                    "model": self.model,
-                    "messages": messages,
-                    "response_format": {"type": "json_object"},
-                    "temperature": 0.0,
-                    "max_tokens": 1200,
-                },
+                json=payload,
             )
             resp.raise_for_status()
             data = resp.json()

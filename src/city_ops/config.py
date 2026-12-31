@@ -82,7 +82,7 @@ class Settings(BaseSettings):
 
     # ---------- 5. LLM 配置（支持 Tool Calling 且 >= 64K 上下文）----------
     llm_provider: str = Field(default="openai", description="LLM 提供商")
-    llm_model: str = Field(default="gpt-4.1-mini", description="默认模型名")
+    llm_model: str = Field(default="gpt-6-luna", description="默认模型名")
     llm_base_url: str = Field(default="", description="自定义 OpenAI 兼容接口地址")
     gemini_api_key: SecretStr | None = Field(default=None, description="Gemini API Key")
     openai_api_key: SecretStr | None = Field(default=None, description="OpenAI/兼容接口 API Key")

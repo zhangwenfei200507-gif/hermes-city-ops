@@ -56,7 +56,7 @@ This single script handles everything: sets up Python, keeps your local `.env`, 
 
 - Add `-CachedData` if you already downloaded the raw files and want a faster start.
 - Add `-Embedding hash_fallback` if you want to run completely offline without downloading the local embedding model.
-- To use live AI answers (`Ask Hermes`), the live demo, or AI edge-case cleaning, put your `OPENAI_API_KEY` in `.env` (default model: `gpt-4.1-mini`). The web dashboard never sees your API key, and `.env` / `config/hermes/config.yaml` are ignored by Git.
+- To use live AI answers (`Ask Hermes`), the live demo, or AI edge-case cleaning, put your `OPENAI_API_KEY` in `.env` (default model: `gpt-6-luna`). The web dashboard never sees your API key, and `.env` / `config/hermes/config.yaml` are ignored by Git.
 
 | Service | Where it runs |
 | --- | --- |
@@ -131,7 +131,7 @@ I led the project end-to-end and used two AI coding assistants with clear roles:
 - **OpenAI Codex**: Helped write the Python modules, scripts, and web interface based on my design and specs.
 - **Antigravity**: Supervised and reviewed Codex's code, checked edge cases and security rules, ran automated tests and browser checks, and helped trim redundant files.
 
-*Open-source runtime components*: [NousResearch Hermes Agent](https://github.com/NousResearch/hermes-agent) (commit `a892beb8c6cd46b828145f73bc1285ed9da787e2`), OpenAI `gpt-4.1-mini`, local FastEmbed (`BAAI/bge-small-en-v1.5`), and locally bundled Three.js r170 ([MIT](src/city_ops/dashboard/static/vendor/three-LICENSE.txt)) & Apache ECharts 5.6.0 ([Apache 2.0](src/city_ops/dashboard/static/vendor/echarts-LICENSE.txt)).
+*Open-source runtime components*: [NousResearch Hermes Agent](https://github.com/NousResearch/hermes-agent) (commit `a892beb8c6cd46b828145f73bc1285ed9da787e2`), OpenAI `gpt-6-luna`, local FastEmbed (`BAAI/bge-small-en-v1.5`), and locally bundled Three.js r170 ([MIT](src/city_ops/dashboard/static/vendor/three-LICENSE.txt)) & Apache ECharts 5.6.0 ([Apache 2.0](src/city_ops/dashboard/static/vendor/echarts-LICENSE.txt)).
 
 ## 7. Tests & cross-restart multi-session demo
 

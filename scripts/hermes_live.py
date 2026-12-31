@@ -126,7 +126,7 @@ def run_turn(agent, prompt, history=None):
         raise RuntimeError("Hermes could not produce an English response")
     trace = [s for s in trace_messages(messages) if s["call_id"] not in prior]
     metrics = {key: response.get(key) for key in FIELDS}
-    metrics["model"] = metrics["model"] or os.getenv("LLM_MODEL", "gpt-4.1-mini")
+    metrics["model"] = metrics["model"] or os.getenv("LLM_MODEL", "gpt-6-luna")
     turn = dict(**metrics, started_at=timestamp, elapsed_s=round(monotonic()-started, 3),
                 trace=trace, final_response=answer)
     return redact(turn), messages
@@ -145,11 +145,16 @@ def make_agent(iterations):
 
     if not os.environ.get("OPENAI_API_KEY"):
         raise RuntimeError("OpenAI credentials are not configured in Hermes")
+    model = os.getenv("LLM_MODEL", "gpt-6-luna")
+    kwargs = {}
+    if model.lower().startswith(("gpt-5", "gpt-6")):
+        kwargs["reasoning_config"] = {"enabled": False}
     return AIAgent(
-        provider="custom", model=os.getenv("LLM_MODEL", "gpt-4.1-mini"),
+        provider="custom", model=model,
         api_key=os.environ["OPENAI_API_KEY"],
         base_url=os.getenv("LLM_BASE_URL") or "https://api.openai.com/v1",
         enabled_toolsets=["mcp-city_ops"], quiet_mode=True, max_iterations=iterations,
+        **kwargs,
     )
 
 
